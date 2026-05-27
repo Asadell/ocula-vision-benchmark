@@ -137,11 +137,14 @@ Swagger docs di: `http://localhost:8000/docs`
 ```bash
 cd ../frontend
 
+# Inisialisasi project React (jika folder masih kosong)
+pnpm create vite@latest . --template react
+
 # Install dependencies
-npm install
+pnpm install
 
 # Jalankan dev server
-npm run dev
+pnpm run dev
 ```
 
 Frontend jalan di: `http://localhost:5173`
