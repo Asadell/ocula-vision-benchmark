@@ -1,0 +1,206 @@
+/* src/styles/globals.css */
+/* ── Google Fonts (harus paling atas, sebelum @import tailwindcss) ── */
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600;700&display=swap');
+
+@import "tailwindcss";
+
+
+/* ── Tailwind v4 Theme (CSS Variables) ───────────────── */
+@theme {
+  --font-mono: 'Space Mono', monospace;
+  --font-sans: 'DM Sans', sans-serif;
+
+  --color-bg-base: #0A0E1A;
+  --color-bg-card: #141B2D;
+  --color-bg-elevated: #1C2538;
+  --color-border: #263552;
+  --color-text-primary: #E8EDF5;
+  --color-text-muted: #6B7A99;
+
+  --color-yw: #3B82F6;
+  --color-ye: #10B981;
+  --color-gd: #F59E0B;
+  --color-gs: #EF4444;
+
+  --color-critical: #EF4444;
+  --color-warning: #F59E0B;
+  --color-info: #10B981;
+  --color-safe: #3B82F6;
+}
+
+/* ── CSS Custom Properties (runtime access via JS) ────── */
+:root {
+  --bg-base: #0A0E1A;
+  --bg-card: #141B2D;
+  --bg-elevated: #1C2538;
+  --border: #263552;
+  --text-primary: #E8EDF5;
+  --text-muted: #6B7A99;
+
+  --color-yw: #3B82F6;
+  --color-ye: #10B981;
+  --color-gd: #F59E0B;
+  --color-gs: #EF4444;
+
+  --color-critical: #EF4444;
+  --color-warning: #F59E0B;
+  --color-info: #10B981;
+  --color-safe: #3B82F6;
+}
+
+/* ── Reset & Base ─────────────────────────────────────── */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-family: 'DM Sans', sans-serif;
+  font-size: 16px;
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--bg-base);
+  color: var(--text-primary);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  /* Subtle grid texture */
+  background-image:
+    linear-gradient(rgba(59, 130, 246, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(59, 130, 246, 0.03) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+/* ── Typography ───────────────────────────────────────── */
+.font-display {
+  font-family: 'Space Mono', monospace;
+}
+
+h1, h2, h3 {
+  font-family: 'Space Mono', monospace;
+  letter-spacing: -0.02em;
+}
+
+/* ── Scrollbar ────────────────────────────────────────── */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: var(--bg-card); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+/* ── Card base ────────────────────────────────────────── */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.card-elevated {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+/* ── Button base ──────────────────────────────────────── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  border: none;
+  transition: all 0.15s ease;
+  font-family: 'DM Sans', sans-serif;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--color-yw);
+  color: white;
+}
+
+.btn-primary:hover:not(:disabled) {
+  filter: brightness(1.15);
+  transform: translateY(-1px);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+
+/* ── Input base ───────────────────────────────────────── */
+.input {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-primary);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  font-family: 'DM Sans', sans-serif;
+  width: 100%;
+  transition: border-color 0.15s;
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--color-yw);
+}
+
+.input::placeholder {
+  color: var(--text-muted);
+}
+
+/* ── Tab base ─────────────────────────────────────────── */
+.tab-list {
+  display: flex;
+  gap: 2px;
+  background: var(--bg-elevated);
+  border-radius: 10px;
+  padding: 3px;
+  border: 1px solid var(--border);
+}
+
+.tab-btn {
+  padding: 0.4rem 1rem;
+  border-radius: 7px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  transition: all 0.15s;
+  font-family: 'DM Sans', sans-serif;
+  white-space: nowrap;
+}
+
+.tab-btn.active {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+}
+
+/* ── Utils ────────────────────────────────────────────── */
+.text-muted { color: var(--text-muted); }
+.text-primary { color: var(--text-primary); }
+
+.monospace {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.8125rem;
+}
