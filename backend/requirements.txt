@@ -1,0 +1,61 @@
+# ========================================
+# Guidio Vision Benchmark — Backend Dependencies
+# ========================================
+
+# --- Web Framework ---
+fastapi==0.115.5
+uvicorn[standard]==0.32.1
+python-multipart==0.0.12
+websockets==13.1
+aiofiles==24.1.0
+
+# --- Core AI / Vision ---
+torch>=2.1.0
+torchvision>=0.16.0
+ultralytics>=8.3.0         # YOLO-World + YOLOE (sudah include keduanya)
+opencv-python>=4.10.0
+Pillow>=10.4.0
+numpy>=1.26.0
+
+# --- Grounding DINO ---
+# Install manual: pip install -e GroundingDINO/ setelah clone repo
+# transformers dibutuhkan untuk BERT tokenizer
+transformers>=4.40.0
+supervision>=0.23.0        # untuk visualisasi bounding box
+
+# --- Segment Anything (SAM) ---
+# Install manual: pip install segment-anything
+# Download weights: sam_vit_b_01ec64.pth (375MB, lebih ringan dari ViT-H)
+
+# --- LLM (Anthropic Claude) ---
+anthropic>=0.36.0
+
+# --- Utilities ---
+python-dotenv==1.0.1
+pydantic>=2.9.0
+pydantic-settings>=2.6.0
+
+# --- Image Processing ---
+scikit-image>=0.24.0
+imageio>=2.36.0
+
+# --- CORS + Request Handling ---
+httpx>=0.27.0
+
+# --- Logging ---
+loguru>=0.7.2
+
+# ========================================
+# CATATAN INSTALLASI MANUAL:
+#
+# 1. Grounding DINO (install setelah requirements ini):
+#    git clone https://github.com/IDEA-Research/GroundingDINO.git
+#    cd GroundingDINO && pip install -e . --no-build-isolation
+#
+# 2. Segment Anything:
+#    pip install git+https://github.com/facebookresearch/segment-anything.git
+#
+# 3. YOLOE (sudah include di ultralytics terbaru, tapi jika butuh versi khusus):
+#    pip install git+https://github.com/THU-MIG/yoloe.git
+#
+# ========================================
