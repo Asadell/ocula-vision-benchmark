@@ -27,9 +27,6 @@ supervision>=0.23.0        # untuk visualisasi bounding box
 # Install manual: pip install segment-anything
 # Download weights: sam_vit_b_01ec64.pth (375MB, lebih ringan dari ViT-H)
 
-# --- LLM (Anthropic Claude) ---
-anthropic>=0.36.0
-
 # --- Utilities ---
 python-dotenv==1.0.1
 pydantic>=2.9.0

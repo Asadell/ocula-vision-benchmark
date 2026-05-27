@@ -201,19 +201,6 @@ export default function Compare() {
                   </div>
                 )}
               </div>
-              {data?.llm_summary && (
-                <div style={{
-                  marginTop: '1rem', padding: '12px 14px',
-                  background: 'rgba(59, 130, 246, 0.08)',
-                  borderRadius: '8px', borderLeft: '3px solid var(--color-yw)',
-                  fontSize: '0.85rem', color: 'var(--text-muted)', lineHeight: 1.6,
-                }}>
-                  <div style={{ color: 'var(--color-yw)', fontWeight: 600, marginBottom: '6px', fontSize: '0.78rem' }}>
-                    💬 AI Analysis (Claude)
-                  </div>
-                  {data.llm_summary}
-                </div>
-              )}
             </div>
           )}
         </>

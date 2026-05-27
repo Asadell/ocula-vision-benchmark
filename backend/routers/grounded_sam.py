@@ -42,16 +42,11 @@ async def analyze_hazards(
     Hasilnya: deskripsi + hazard_map (gambar peta bahaya) + safe path.
     """
     svc = get_service(request)
-    llm_svc = request.app.state.services.get("llm")
 
     img_bytes = await file.read()
     frame = bytes_to_numpy(img_bytes)
 
     result = svc.analyze_hazards(frame, prompt, include_hazard_map)
-
-    # Enhance narasi dengan Claude
-    if llm_svc and llm_svc.loaded and result["detections"]:
-        result["narration"] = llm_svc.generate_scene_narration(result["detections"])
 
     return {
         "model": "grounded-sam",

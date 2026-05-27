@@ -78,7 +78,6 @@ async def describe_scene(
     Tidak real-time, tapi menghasilkan deskripsi paling akurat dan detail.
     """
     svc = get_service(request)
-    llm_svc = request.app.state.services.get("llm")
 
     img_bytes = await file.read()
     frame = bytes_to_numpy(img_bytes)
@@ -86,18 +85,12 @@ async def describe_scene(
     result = svc.describe_scene(frame, custom_prompt)
     detections = result["detections"]
 
-    # Enhance narasi dengan Claude jika tersedia
-    enhanced_narration = result["scene_narration"]
-    if llm_svc and llm_svc.loaded and detections:
-        enhanced_narration = llm_svc.generate_scene_narration(detections)
-
     return {
         "model": "grounding-dino",
         "detections": detections,
         "total_count": len(detections),
         "inference_time_ms": result["inference_ms"],
-        "scene_narration": enhanced_narration,
-        "scene_narration_basic": result["scene_narration"],
+        "scene_narration": result["scene_narration"],
     }
 
 

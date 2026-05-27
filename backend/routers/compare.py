@@ -214,26 +214,10 @@ async def compare_all(
     # ── Summary statistik ──────────────────────────────────────────────────
     summary = _build_summary(results)
 
-    # ── LLM summary (opsional) ─────────────────────────────────────────────
-    llm_summary = None
-    llm_svc = services.get("llm")
-    if llm_svc and llm_svc.loaded and results:
-        model_results_for_llm = {
-            k: {"detections": v.get("detections", []), "inference_ms": v.get("inference_ms", 0)}
-            for k, v in results.items()
-        }
-        try:
-            llm_summary = await asyncio.get_event_loop().run_in_executor(
-                None, llm_svc.compare_models_summary, model_results_for_llm
-            )
-        except Exception as e:
-            llm_summary = f"LLM summary tidak tersedia: {e}"
-
     return {
         "results": results,
         "errors": errors,
         "summary": summary,
-        "llm_summary": llm_summary,
         "prompt_used": prompt,
         "confidence_used": confidence,
     }

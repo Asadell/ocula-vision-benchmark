@@ -20,7 +20,6 @@ from services.yolo_world_service import YOLOWorldService
 from services.yoloe_service import YOLOEService
 from services.grounding_dino_service import GroundingDINOService
 from services.grounded_sam_service import GroundedSAMService
-from services.llm_service import LLMService
 
 # ── Routers ───────────────────────────────────────────────────────────────────
 from routers.yolo_world import router as yolo_world_router
@@ -49,10 +48,6 @@ async def lifespan(app: FastAPI):
     logger.info("=" * 60)
 
     services: dict = {}
-
-    # 1. LLM (tidak butuh GPU, load duluan)
-    llm = LLMService(api_key=os.getenv("ANTHROPIC_API_KEY"))
-    services["llm"] = llm
 
     # 2. YOLO-World
     if _bool("LOAD_YOLO_WORLD"):

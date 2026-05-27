@@ -113,7 +113,6 @@ async def describe_scene(
     Menggabungkan deteksi cepat YOLO dengan narasi natural LLM.
     """
     svc = get_service(request)
-    llm_svc = request.app.state.services.get("llm")
 
     img_bytes = await file.read()
     frame = bytes_to_numpy(img_bytes)
@@ -122,15 +121,12 @@ async def describe_scene(
 
     narration = "Tidak ada objek terdeteksi."
     if detections:
-        if llm_svc and llm_svc.loaded:
-            narration = llm_svc.generate_scene_narration(detections)
-        else:
-            parts = [
-                f"{d['label_id']} {d['distance_meter']:.1f}m di {d['direction']}"
-                for d in detections[:5]
-                if d["distance_meter"] <= 4
-            ]
-            narration = "Di sekitar Anda: " + "; ".join(parts) + "." if parts else narration
+        parts = [
+            f"{d['label_id']} {d['distance_meter']:.1f}m di {d['direction']}"
+            for d in detections[:5]
+            if d["distance_meter"] <= 4
+        ]
+        narration = "Di sekitar Anda: " + "; ".join(parts) + "." if parts else narration
 
     return {
         "model": "yolo-world",
