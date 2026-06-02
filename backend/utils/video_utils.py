@@ -1,124 +1,205 @@
-# backend/utils/camera_utils.py
+# backend/utils/video_utils.py
 """
-Utilitas pemeriksaan kesehatan kamera sebelum frame dikirim ke model.
-
-Pengecekan:
-1. Lensa tertutup     → dominasi piksel hitam
-2. Gambar buram       → Laplacian variance rendah
-3. Terlalu gelap      → rata-rata brightness rendah
-4. Terlalu terang     → rata-rata brightness terlalu tinggi
-5. Orientasi kamera   → perlu accelerometer dari sisi Flutter
-                         (di backend cukup cek apakah frame landscape/portrait)
+Utilitas untuk membaca dan mengekstrak frame dari file video.
+Digunakan oleh video_stream.py untuk mode playback video.mp4.
 """
 
+import os
 import cv2
 import numpy as np
-from typing import Dict, Any
+from typing import Iterator, Optional, Tuple
+from loguru import logger
 
 
-class CameraHealthChecker:
-    """Periksa kualitas frame kamera sebelum inference."""
+class VideoReader:
+    """
+    Wrapper di atas cv2.VideoCapture untuk iterasi frame yang mudah.
 
-    def __init__(
+    Contoh penggunaan:
+        reader = VideoReader("vid/video.mp4")
+        for frame in reader.iter_frames(step=6):   # ambil setiap 6 frame
+            process(frame)
+        reader.release()
+    """
+
+    def __init__(self, path: str):
+        if not os.path.exists(path):
+            raise FileNotFoundError(f"Video tidak ditemukan: {path}")
+
+        self.path = path
+        self._cap = cv2.VideoCapture(path)
+
+        if not self._cap.isOpened():
+            raise RuntimeError(f"Tidak bisa membuka video: {path}")
+
+        self.fps: float = self._cap.get(cv2.CAP_PROP_FPS) or 25.0
+        self.total_frames: int = int(self._cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        self.width: int = int(self._cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+        self.height: int = int(self._cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+
+        logger.info(
+            f"VideoReader: {os.path.basename(path)} | "
+            f"{self.width}x{self.height} | "
+            f"{self.fps:.1f} FPS | "
+            f"{self.total_frames} frames"
+        )
+
+    def read_frame(self) -> Tuple[bool, Optional[np.ndarray]]:
+        """Baca satu frame. Return (ok, frame)."""
+        ret, frame = self._cap.read()
+        return ret, frame if ret else None
+
+    def seek(self, frame_number: int) -> bool:
+        """Loncat ke frame tertentu."""
+        return self._cap.set(cv2.CAP_PROP_POS_FRAMES, float(frame_number))
+
+    def iter_frames(
         self,
-        min_brightness: float = 20.0,
-        max_brightness: float = 240.0,
-        min_sharpness: float = 40.0,
-        lens_cover_threshold: float = 0.90,
-    ):
+        step: int = 1,
+        start: int = 0,
+        end: Optional[int] = None,
+        resize_to: Optional[Tuple[int, int]] = None,
+    ) -> Iterator[np.ndarray]:
         """
+        Generator: iterasi frame dari video.
+
         Args:
-            min_brightness: rata-rata brightness minimum (0-255)
-            max_brightness: rata-rata brightness maksimum (0-255)
-            min_sharpness: Laplacian variance minimum (semakin tinggi = semakin tajam)
-            lens_cover_threshold: proporsi piksel hitam untuk mendeteksi lensa tertutup
+            step: ambil 1 dari setiap `step` frame (untuk throttle FPS)
+            start: frame awal
+            end: frame akhir (None = sampai habis)
+            resize_to: (width, height) resize opsional
+
+        Yields:
+            numpy array BGR
         """
-        self.min_brightness = min_brightness
-        self.max_brightness = max_brightness
-        self.min_sharpness = min_sharpness
-        self.lens_cover_threshold = lens_cover_threshold
+        if start > 0:
+            self.seek(start)
 
-    def check(self, frame: np.ndarray) -> Dict[str, Any]:
-        """
-        Periksa kualitas frame.
+        max_frame = end or self.total_frames
+        current = start
 
-        Returns:
-            dict dengan field:
-            - healthy: bool
-            - issues: list[str] — daftar masalah (bahasa Indonesia)
-            - brightness: float
-            - sharpness: float
-            - resolution: str
-            - tts_warning: str | None — pesan untuk TTS jika tidak sehat
-        """
-        h, w = frame.shape[:2]
-        issues = []
+        while current < max_frame:
+            ret, frame = self._cap.read()
+            if not ret:
+                break
 
-        # ── 1. Konversi ke grayscale untuk analisis ────────────────────────
-        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+            if (current - start) % step == 0:
+                if resize_to:
+                    frame = cv2.resize(frame, resize_to)
+                yield frame
 
-        # ── 2. Brightness ──────────────────────────────────────────────────
-        brightness = float(gray.mean())
-        if brightness < self.min_brightness:
-            if brightness < 10:
-                issues.append("Lensa kamera mungkin tertutup")
-            else:
-                issues.append("Kamera terlalu gelap")
-        elif brightness > self.max_brightness:
-            issues.append("Kamera terlalu terang atau silau")
+            current += 1
 
-        # ── 3. Sharpness (Laplacian variance) ─────────────────────────────
-        sharpness = float(cv2.Laplacian(gray, cv2.CV_64F).var())
-        if sharpness < self.min_sharpness:
-            issues.append("Gambar terlalu buram, stabilkan kamera")
+    def get_frame_at(self, frame_number: int) -> Optional[np.ndarray]:
+        """Ambil satu frame pada posisi tertentu."""
+        self.seek(frame_number)
+        ret, frame = self._cap.read()
+        return frame if ret else None
 
-        # ── 4. Lens cover (dominasi piksel gelap) ─────────────────────────
-        dark_pixels = float(np.sum(gray < 15)) / gray.size
-        if dark_pixels > self.lens_cover_threshold:
-            if "Lensa kamera mungkin tertutup" not in issues:
-                issues.append("Lensa kamera mungkin tertutup")
+    def get_thumbnail(self, size: Tuple[int, int] = (320, 180)) -> Optional[np.ndarray]:
+        """Ambil thumbnail dari tengah video."""
+        mid = self.total_frames // 2
+        frame = self.get_frame_at(mid)
+        if frame is not None:
+            return cv2.resize(frame, size)
+        return None
 
-        # ── 5. Resolusi terlalu kecil ──────────────────────────────────────
-        if w < 160 or h < 120:
-            issues.append(f"Resolusi terlalu kecil ({w}x{h}), minimal 160x120")
+    def reset(self):
+        """Kembali ke frame awal."""
+        self._cap.set(cv2.CAP_PROP_POS_FRAMES, 0.0)
 
-        healthy = len(issues) == 0
-        tts_warning = issues[0] if issues else None
+    def release(self):
+        """Lepas resource VideoCapture."""
+        if self._cap.isOpened():
+            self._cap.release()
 
-        return {
-            "healthy": healthy,
-            "issues": issues,
-            "brightness": round(brightness, 1),
-            "sharpness": round(sharpness, 1),
-            "resolution": f"{w}x{h}",
-            "dark_pixel_ratio": round(dark_pixels, 3),
-            "tts_warning": tts_warning,
-        }
+    def __enter__(self):
+        return self
 
-    def check_orientation(self, frame: np.ndarray) -> Dict[str, Any]:
-        """
-        Cek apakah frame berorientasi landscape (normal untuk kamera HP menghadap depan).
-        Jika portrait ekstrem (sangat sempit), mungkin kamera menghadap ke samping.
-        """
-        h, w = frame.shape[:2]
-        ratio = w / h if h > 0 else 1.0
+    def __exit__(self, *_):
+        self.release()
 
-        if ratio < 0.5:
+    def __repr__(self) -> str:
+        return (
+            f"VideoReader('{os.path.basename(self.path)}', "
+            f"{self.width}x{self.height}, {self.fps:.1f}fps, {self.total_frames}f)"
+        )
+
+
+class WebcamReader:
+    """
+    Wrapper untuk kamera laptop/webcam via cv2.VideoCapture(0).
+    Digunakan saat source='webcam' di video_stream.py.
+    """
+
+    def __init__(self, device_id: int = 0, width: int = 640, height: int = 480):
+        self.device_id = device_id
+        self._cap = cv2.VideoCapture(device_id)
+
+        if not self._cap.isOpened():
+            raise RuntimeError(
+                f"Webcam device {device_id} tidak bisa dibuka. "
+                "Pastikan webcam terhubung dan tidak digunakan aplikasi lain."
+            )
+
+        # Set resolusi
+        self._cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
+        self._cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
+
+        self.width = int(self._cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+        self.height = int(self._cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+        self.fps = self._cap.get(cv2.CAP_PROP_FPS) or 30.0
+
+        logger.info(f"WebcamReader: device {device_id} | {self.width}x{self.height}")
+
+    def read_frame(self) -> Tuple[bool, Optional[np.ndarray]]:
+        ret, frame = self._cap.read()
+        return ret, frame if ret else None
+
+    def release(self):
+        if self._cap.isOpened():
+            self._cap.release()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.release()
+
+
+def extract_frames_to_list(
+    video_path: str,
+    max_frames: int = 100,
+    step: int = 1,
+) -> list:
+    """
+    Ekstrak frame dari video ke list numpy array.
+    Berguna untuk batch processing atau testing.
+    """
+    frames = []
+    with VideoReader(video_path) as reader:
+        for frame in reader.iter_frames(step=step):
+            frames.append(frame)
+            if len(frames) >= max_frames:
+                break
+    return frames
+
+
+def get_video_info(video_path: str) -> dict:
+    """Return metadata video tanpa membuka semua frame."""
+    if not os.path.exists(video_path):
+        return {"error": f"File tidak ditemukan: {video_path}"}
+    try:
+        with VideoReader(video_path) as reader:
             return {
-                "ok": False,
-                "message": "Arahkan kamera ke depan, jangan ke samping",
-                "aspect_ratio": round(ratio, 2),
+                "path": video_path,
+                "filename": os.path.basename(video_path),
+                "width": reader.width,
+                "height": reader.height,
+                "fps": round(reader.fps, 2),
+                "total_frames": reader.total_frames,
+                "duration_sec": round(reader.total_frames / reader.fps, 1) if reader.fps > 0 else 0,
+                "size_mb": round(os.path.getsize(video_path) / 1024 / 1024, 2),
             }
-        if ratio > 3.0:
-            return {
-                "ok": False,
-                "message": "Orientasi kamera tidak normal",
-                "aspect_ratio": round(ratio, 2),
-            }
-        return {"ok": True, "aspect_ratio": round(ratio, 2)}
-
-
-def quick_check(frame: np.ndarray) -> bool:
-    """Shortcut: return True jika frame layak diproses."""
-    checker = CameraHealthChecker()
-    return checker.check(frame)["healthy"]
+    except Exception as e:
+        return {"error": str(e)}

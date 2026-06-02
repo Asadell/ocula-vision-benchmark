@@ -124,6 +124,7 @@ class YOLOWorldService:
         frame: np.ndarray,
         custom_prompt: Optional[List[str]] = None,
         confidence: Optional[float] = None,
+        focal_length: Optional[float] = None,
     ) -> List[Dict[str, Any]]:
         """
         Deteksi objek menggunakan YOLO-World.
@@ -145,6 +146,7 @@ class YOLOWorldService:
         if custom_prompt:
             self.model.set_classes(custom_prompt)
 
+        fl = focal_length or FOCAL_LENGTH
         h, w = frame.shape[:2]
         t0 = time.time()
 
@@ -176,7 +178,7 @@ class YOLOWorldService:
 
             label_id = LABEL_ID.get(label_en, label_en)
             box_h = y2 - y1
-            distance_m = self._estimate_distance(label_en, box_h)
+            distance_m = self._estimate_distance(label_en, box_h, fl)
             direction = self._get_direction((x1 + x2) / 2, w)
             vertical = self._get_vertical((y1 + y2) / 2, h)
             danger = self._get_danger(label_en, distance_m)
@@ -210,30 +212,37 @@ class YOLOWorldService:
         self,
         frame: np.ndarray,
         ref_image: np.ndarray,
-    ) -> List[Dict[str, Any]]:
+        confidence: float = 0.20,
+        focal_length: Optional[float] = None,
+    ) -> Dict[str, Any]:
         """
-        Deteksi menggunakan image prompt (YOLO-World v2.1).
-        Cari objek yang mirip dengan ref_image di dalam frame.
-        
-        Ini fitur unik YOLO-World v2.1 yang tidak dimiliki model lain!
+        Deteksi menggunakan image prompt (Ultralytics YOLOWorld).
+
+        Catatan: Ultralytics YOLOWorld v2.1 image prompt masih dalam
+        pengembangan. Implementasi ini menggunakan text fallback dengan
+        vocabulary default sambil menunggu API image prompt stabil.
+
+        Untuk image prompt yang proper (CLIP embedding), gunakan repo
+        YOLO-World resmi (mmdet-based): githubb/YOLO-World/demo/image_prompt_demo.py
+        yang membutuhkan CLIPVisionModelWithProjection.
         """
         if not self.loaded:
             raise RuntimeError("Model belum di-load.")
-        
-        # YOLO-World v2.1 mendukung image prompt
-        # Ref: https://docs.ultralytics.com/models/yolo-world/
-        try:
-            logger.info("Menjalankan YOLO-World dengan image prompt...")
-            # Set image sebagai prompt
-            self.model.set_classes(["object"])  # placeholder
-            # Dalam implementasi nyata, gunakan: model.set_image_classes([ref_image])
-            # Untuk demo, kita gunakan deteksi biasa dengan pesan khusus
-            results = self.model.predict(frame, conf=0.20, verbose=False, device=self.device)
-            # Format sama dengan detect() biasa
-            return self.detect(frame, confidence=0.20)
-        except Exception as e:
-            logger.error(f"Image prompt gagal: {e}")
-            return []
+
+        logger.warning(
+            "YOLO-World image prompt (Ultralytics): menggunakan text fallback. "
+            "Untuk CLIP-based image prompt yang proper, gunakan mmdet-based repo."
+        )
+
+        detections = self.detect(frame, confidence=confidence, focal_length=focal_length)
+        return {
+            "detections": detections,
+            "total_count": len(detections),
+            "image_prompt_note": (
+                "Simplified mode: Ultralytics YOLOWorld image prompt API belum stabil. "
+                "Hasil menggunakan text vocabulary default."
+            ),
+        }
 
     def get_features(self) -> Dict[str, Any]:
         """Return daftar fitur model untuk tampilan di frontend."""
@@ -268,11 +277,12 @@ class YOLOWorldService:
 
     # ---- Helper methods ----
 
-    def _estimate_distance(self, label: str, box_h_px: float) -> float:
+    def _estimate_distance(self, label: str, box_h_px: float, focal_length: Optional[float] = None) -> float:
         if box_h_px <= 0:
             return 999.0
+        fl = focal_length or FOCAL_LENGTH
         real_h = REAL_HEIGHTS_CM.get(label, REAL_HEIGHTS_CM["default"])
-        return (real_h * FOCAL_LENGTH) / (box_h_px * 100)
+        return (real_h * fl) / (box_h_px * 100)
 
     def _get_direction(self, cx: float, w: int) -> str:
         third = w / 3

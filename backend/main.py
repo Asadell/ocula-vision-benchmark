@@ -20,6 +20,7 @@ from services.yolo_world_service import YOLOWorldService
 from services.yoloe_service import YOLOEService
 from services.grounding_dino_service import GroundingDINOService
 from services.grounded_sam_service import GroundedSAMService
+from services.anthropic_service import AnthropicService
 
 # ── Routers ───────────────────────────────────────────────────────────────────
 from routers.yolo_world import router as yolo_world_router
@@ -103,6 +104,15 @@ async def lifespan(app: FastAPI):
     # Simpan ke app.state agar bisa diakses dari router
     app.state.services = services
     app.state.video_path = _str("VIDEO_PATH", "vid/video.mp4")
+
+    # Anthropic Claude Haiku — untuk narasi describe-scene
+    # Tidak membutuhkan download model, langsung pakai API
+    anthropic_svc = AnthropicService()
+    app.state.anthropic = anthropic_svc
+    if anthropic_svc.available:
+        logger.success("Anthropic Claude Haiku siap (narasi describe-scene aktif)")
+    else:
+        logger.warning("Anthropic tidak aktif — set ANTHROPIC_API_KEY di .env")
 
     loaded = [k for k, v in services.items() if getattr(v, "loaded", True)]
     logger.success(f"Model yang berhasil di-load: {loaded}")

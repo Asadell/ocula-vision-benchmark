@@ -21,7 +21,8 @@ numpy>=1.26.0
 # Install manual: pip install -e GroundingDINO/ setelah clone repo
 # transformers dibutuhkan untuk BERT tokenizer
 transformers>=4.40.0
-supervision>=0.23.0        # untuk visualisasi bounding box
+supervision>=0.23.0        # untuk visualisasi bounding box (dipakai YOLOE official)
+scipy>=1.13.0              # untuk binary_fill_holes di YOLOE visual prompt
 
 # --- Segment Anything (SAM) ---
 # Install manual: pip install segment-anything
@@ -41,6 +42,9 @@ httpx>=0.27.0
 
 # --- Logging ---
 loguru>=0.7.2
+
+# --- LLM / Narasi (Anthropic Claude Haiku) ---
+anthropic>=0.40.0              # Claude Haiku untuk narasi describe-scene
 
 # ========================================
 # CATATAN INSTALLASI MANUAL:

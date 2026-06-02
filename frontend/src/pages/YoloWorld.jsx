@@ -8,6 +8,7 @@ import DetectionCard from '../components/ui/DetectionCard.jsx'
 import InferenceTimer from '../components/ui/InferenceTimer.jsx'
 import ModelTag from '../components/ui/ModelTag.jsx'
 import { LoadingSpinner } from '../components/ui/LoadingSpinner.jsx'
+import WebcamCapture from '../components/ui/WebcamCapture.jsx'
 
 const TABS = ['Text Detect', 'Image Prompt', 'Describe Scene']
 
@@ -46,16 +47,19 @@ export default function YoloWorld() {
   )
 }
 
+// ─── Tab 1: Text Detect (dengan Webcam) ───────────────────────────────────────
 function TextDetectTab() {
+  const [inputMode, setInputMode] = useState('upload') // 'upload' | 'webcam'
   const [file, setFile] = useState(null)
   const [prompt, setPrompt] = useState('')
   const [confidence, setConfidence] = useState(0.30)
   const { mutate, data, isPending, error } = useMutation({ mutationFn: yoloWorldDetect })
 
-  const run = () => {
-    if (!file) return
+  const run = (fileToRun) => {
+    const f = fileToRun || file
+    if (!f) return
     const fd = new FormData()
-    fd.append('file', file)
+    fd.append('file', f)
     fd.append('confidence', confidence)
     if (prompt.trim()) fd.append('prompt', prompt.trim())
     mutate(fd)
@@ -64,7 +68,31 @@ function TextDetectTab() {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-        <ImageUploader file={file} onFile={setFile} />
+        {/* Input Mode Toggle */}
+        <div style={{ display: 'flex', gap: '6px' }}>
+          {['upload', 'webcam'].map(mode => (
+            <button
+              key={mode}
+              onClick={() => { setInputMode(mode); setFile(null) }}
+              style={{
+                padding: '4px 12px', borderRadius: '6px', fontSize: '0.8rem',
+                border: '1px solid var(--border)',
+                background: inputMode === mode ? 'var(--color-yw)' : 'transparent',
+                color: inputMode === mode ? 'white' : 'var(--text-muted)',
+                cursor: 'pointer',
+              }}
+            >
+              {mode === 'upload' ? '📁 Upload' : '📷 Webcam'}
+            </button>
+          ))}
+        </div>
+
+        {inputMode === 'upload' ? (
+          <ImageUploader file={file} onFile={setFile} />
+        ) : (
+          <WebcamCapture onCapture={(blob) => { setFile(blob); run(blob) }} />
+        )}
+
         <div>
           <label style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
             Prompt (pisah koma, kosong = default Ocula)
@@ -76,9 +104,11 @@ function TextDetectTab() {
             <label style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>Confidence</label>
             <input type="number" min="0.05" max="0.95" step="0.05" className="input" style={{ width: '90px' }} value={confidence} onChange={e => setConfidence(parseFloat(e.target.value))} />
           </div>
-          <button className="btn btn-primary" style={{ alignSelf: 'flex-end', flex: 1 }} onClick={run} disabled={!file || isPending}>
-            {isPending ? <LoadingSpinner size={14} color="white" /> : null} {isPending ? 'Mendeteksi...' : 'Detect →'}
-          </button>
+          {inputMode === 'upload' && (
+            <button className="btn btn-primary" style={{ alignSelf: 'flex-end', flex: 1 }} onClick={() => run()} disabled={!file || isPending}>
+              {isPending ? <LoadingSpinner size={14} color="white" /> : null} {isPending ? 'Mendeteksi...' : 'Detect →'}
+            </button>
+          )}
         </div>
         {error && <div style={{ color: 'var(--color-critical)', fontSize: '0.8rem' }}>Error: {error.message}</div>}
       </div>
@@ -102,6 +132,7 @@ function TextDetectTab() {
   )
 }
 
+// ─── Tab 2: Image Prompt ───────────────────────────────────────────────────────
 function ImagePromptTab() {
   const [frame, setFrame] = useState(null)
   const [ref, setRef] = useState(null)
@@ -123,7 +154,17 @@ function ImagePromptTab() {
         background: 'rgba(59, 130, 246, 0.12)', border: '1px solid rgba(59, 130, 246, 0.3)',
         fontSize: '0.78rem', color: 'var(--color-yw)',
       }}>
-        ✨ YOLO-World v2.1 Exclusive — Image Prompt
+        ✨ YOLO-World v2.1 — Image Prompt (Simplified Mode)
+      </div>
+      <div style={{
+        padding: '10px 14px', borderRadius: '8px',
+        background: 'rgba(234, 179, 8, 0.08)', border: '1px solid rgba(234, 179, 8, 0.25)',
+        fontSize: '0.82rem', color: 'var(--text-muted)',
+        borderLeft: '3px solid rgba(234, 179, 8, 0.6)',
+      }}>
+        ⚠️ <strong>Catatan:</strong> Ultralytics YOLO-World image prompt API masih beta.
+        Hasil saat ini menggunakan vocabulary default. Image prompt berbasis CLIP embedding
+        membutuhkan mmdet-based setup dari repo resmi.
       </div>
       <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
         Upload gambar referensi → model cari objek serupa di frame target. Tidak perlu tahu nama objeknya.
@@ -142,11 +183,18 @@ function ImagePromptTab() {
         {isPending ? <LoadingSpinner size={14} color="white" /> : '🔍'} Detect Objek Serupa
       </button>
       {data && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-          <AnnotatedImage base64={data.image_annotated_base64} model="yolo_world" inferenceMs={data.inference_ms} />
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            <InferenceTimer ms={data.inference_ms} />
-            {data.detections?.map((det, i) => <DetectionCard key={i} det={det} />)}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          {data.image_prompt_note && (
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+              📌 {data.image_prompt_note}
+            </div>
+          )}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+            <AnnotatedImage base64={data.image_annotated_base64} model="yolo_world" inferenceMs={data.inference_ms} />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <InferenceTimer ms={data.inference_ms} />
+              {data.detections?.map((det, i) => <DetectionCard key={i} det={det} />)}
+            </div>
           </div>
         </div>
       )}
@@ -155,14 +203,17 @@ function ImagePromptTab() {
   )
 }
 
+// ─── Tab 3: Describe Scene ─────────────────────────────────────────────────────
 function DescribeSceneTab() {
+  const [inputMode, setInputMode] = useState('upload')
   const [file, setFile] = useState(null)
   const { mutate, data, isPending, error } = useMutation({ mutationFn: yoloWorldDescribe })
 
-  const run = () => {
-    if (!file) return
+  const run = (fileToRun) => {
+    const f = fileToRun || file
+    if (!f) return
     const fd = new FormData()
-    fd.append('file', file)
+    fd.append('file', f)
     mutate(fd)
   }
 
@@ -170,12 +221,36 @@ function DescribeSceneTab() {
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
         <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-          Upload gambar → YOLO-World deteksi → Claude generate narasi bahasa Indonesia untuk tunanetra.
+          Upload gambar → YOLO-World deteksi → generate narasi bahasa Indonesia untuk tunanetra.
         </p>
-        <ImageUploader file={file} onFile={setFile} />
-        <button className="btn btn-primary" onClick={run} disabled={!file || isPending}>
-          {isPending ? <LoadingSpinner size={14} color="white" /> : '🔊'} Generate Narasi
-        </button>
+        {/* Input Mode Toggle */}
+        <div style={{ display: 'flex', gap: '6px' }}>
+          {['upload', 'webcam'].map(mode => (
+            <button
+              key={mode}
+              onClick={() => { setInputMode(mode); setFile(null) }}
+              style={{
+                padding: '4px 12px', borderRadius: '6px', fontSize: '0.8rem',
+                border: '1px solid var(--border)',
+                background: inputMode === mode ? 'var(--color-yw)' : 'transparent',
+                color: inputMode === mode ? 'white' : 'var(--text-muted)',
+                cursor: 'pointer',
+              }}
+            >
+              {mode === 'upload' ? '📁 Upload' : '📷 Webcam'}
+            </button>
+          ))}
+        </div>
+        {inputMode === 'upload' ? (
+          <ImageUploader file={file} onFile={setFile} />
+        ) : (
+          <WebcamCapture onCapture={(blob) => { setFile(blob); run(blob) }} />
+        )}
+        {inputMode === 'upload' && (
+          <button className="btn btn-primary" onClick={() => run()} disabled={!file || isPending}>
+            {isPending ? <LoadingSpinner size={14} color="white" /> : '🔊'} Generate Narasi
+          </button>
+        )}
         {error && <div style={{ color: 'var(--color-critical)', fontSize: '0.8rem' }}>Error: {error.message}</div>}
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
