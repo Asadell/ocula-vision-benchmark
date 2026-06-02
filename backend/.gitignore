@@ -218,3 +218,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+yoloe-v8l-seg.pt
+yolov8l-worldv2.pt
+mobileclip_blt.ts 
+yoloe-v8l-seg-pf.pt
